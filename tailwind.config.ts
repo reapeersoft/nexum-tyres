@@ -61,7 +61,29 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
+				},
+				tire: {
+					operational: 'hsl(var(--tire-operational))',
+					'operational-foreground': 'hsl(var(--tire-operational-foreground))',
+					'low-pressure': 'hsl(var(--tire-low-pressure))',
+					'low-pressure-foreground': 'hsl(var(--tire-low-pressure-foreground))',
+					critical: 'hsl(var(--tire-critical))',
+					'critical-foreground': 'hsl(var(--tire-critical-foreground))',
+					spare: 'hsl(var(--tire-spare))',
+					'spare-foreground': 'hsl(var(--tire-spare-foreground))'
 				}
+			},
+			backgroundImage: {
+				'gradient-primary': 'var(--gradient-primary)',
+				'gradient-dashboard': 'var(--gradient-dashboard)',
+				'gradient-card': 'var(--gradient-card)'
+			},
+			boxShadow: {
+				'glow': 'var(--shadow-glow)',
+				'card': 'var(--shadow-card)'
+			},
+			transitionTimingFunction: {
+				'smooth': 'var(--transition-smooth)'
 			},
 			borderRadius: {
 				lg: 'var(--radius)',
