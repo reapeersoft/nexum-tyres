@@ -1,7 +1,11 @@
 import { Dashboard } from "@/components/Dashboard";
 
 const Index = () => {
-  return <Dashboard />;
+  return (
+    <div className="p-6">
+      <Dashboard />
+    </div>
+  );
 };
 
 export default Index;
