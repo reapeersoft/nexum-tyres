@@ -19,4 +19,17 @@ export default defineConfig(({ mode }) => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  // Configuración específica para SQL.js
+  optimizeDeps: {
+    exclude: ['sql.js'],
+    include: []
+  },
+  worker: {
+    format: 'es'
+  },
+  // Configuración para archivos WASM y SQL.js
+  assetsInclude: ['**/*.wasm'],
+  define: {
+    global: 'globalThis',
+  }
 }));

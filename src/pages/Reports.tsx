@@ -76,7 +76,7 @@ const Reports = () => {
           <h1 className="text-3xl font-bold text-foreground">Reportes y Análisis</h1>
           <p className="text-muted-foreground">Historial de parámetros y exportación de datos</p>
         </div>
-        <Button onClick={generateReport} className="bg-gradient-primary hover:shadow-glow">
+        <Button onClick={generateReport} className="bg-gradient-primary hover:shadow-glow text-black">
           <DownloadIcon className="w-4 h-4 mr-2" />
           Exportar Excel
         </Button>

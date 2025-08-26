@@ -11,69 +11,31 @@ import {
   TruckIcon,
   UserIcon,
   CalendarIcon,
-  SettingsIcon
+  SettingsIcon,
+  RefreshCwIcon
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { databaseService } from "@/services/database";
+import { toast } from "sonner";
 
 interface Vehicle {
   id: string;
-  license: string;
+  licensePlate: string;
   brand: string;
   model: string;
   year: number;
-  type: "truck" | "car" | "trailer";
-  driver: string;
-  status: "active" | "maintenance" | "inactive";
-  lastMaintenance: string;
-  nextMaintenance: string;
-  mileage: number;
-  sensors: number;
+  type: string;
+  driverName?: string;
+  status: string;
+  odometer: number;
+  sensorsCount: number;
+  notes?: string;
+  companyId: string;
+  companyName?: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
-
-const mockVehicles: Vehicle[] = [
-  {
-    id: "1",
-    license: "ABC-123",
-    brand: "Mercedes-Benz",
-    model: "Actros 2546",
-    year: 2022,
-    type: "truck",
-    driver: "Juan Pérez",
-    status: "active",
-    lastMaintenance: "2024-01-15",
-    nextMaintenance: "2024-04-15",
-    mileage: 87500,
-    sensors: 6
-  },
-  {
-    id: "2",
-    license: "XYZ-789",
-    brand: "Volvo",
-    model: "FH16",
-    year: 2021,
-    type: "truck",
-    driver: "María García",
-    status: "active",
-    lastMaintenance: "2024-02-01",
-    nextMaintenance: "2024-05-01",
-    mileage: 102300,
-    sensors: 6
-  },
-  {
-    id: "3",
-    license: "DEF-456",
-    brand: "Ford",
-    model: "F-350",
-    year: 2023,
-    type: "truck",
-    driver: "Carlos López",
-    status: "maintenance",
-    lastMaintenance: "2024-02-20",
-    nextMaintenance: "2024-05-20",
-    mileage: 45600,
-    sensors: 4
-  }
-];
 
 const statusConfig = {
   active: { color: "bg-tire-operational text-tire-operational-foreground", label: "Activo" },
@@ -84,18 +46,85 @@ const statusConfig = {
 const typeConfig = {
   truck: { icon: TruckIcon, label: "Camión" },
   car: { icon: TruckIcon, label: "Auto" },
-  trailer: { icon: TruckIcon, label: "Remolque" }
+  van: { icon: TruckIcon, label: "Furgoneta" },
+  trailer: { icon: TruckIcon, label: "Remolque" },
+  bus: { icon: TruckIcon, label: "Bus" }
 };
 
 const FleetManagement = () => {
+  const { user: currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
-  const [vehicles] = useState(mockVehicles);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Cargar vehículos según el rol del usuario
+  const loadVehicles = async () => {
+    if (!currentUser) return;
+    
+    setLoading(true);
+    try {
+      let vehiclesList: Vehicle[] = [];
+      
+      if (currentUser.role === 'super_admin') {
+        // Super admin puede ver todos los vehículos
+        vehiclesList = databaseService.getAllVehicles();
+      } else if (currentUser.companyId) {
+        // Otros roles solo ven vehículos de su empresa
+        vehiclesList = databaseService.getVehiclesByCompany(currentUser.companyId);
+      }
+      
+      setVehicles(vehiclesList);
+      console.log('🚛 Vehicles loaded:', vehiclesList);
+      
+    } catch (error) {
+      console.error('Error loading vehicles:', error);
+      toast.error('Error al cargar vehículos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadVehicles();
+  }, [currentUser]);
+
+  // Eliminar vehículo
+  const handleDeleteVehicle = async (vehicleId: string, licensePlate: string) => {
+    if (!confirm(`¿Estás seguro de que deseas eliminar el vehículo ${licensePlate}?`)) {
+      return;
+    }
+
+    try {
+      const success = databaseService.deleteVehicle(vehicleId);
+      if (success) {
+        toast.success(`Vehículo ${licensePlate} eliminado correctamente`);
+        loadVehicles(); // Recargar la lista
+      } else {
+        toast.error('Error al eliminar vehículo');
+      }
+    } catch (error) {
+      console.error('Error deleting vehicle:', error);
+      toast.error('Error al eliminar vehículo');
+    }
+  };
 
   const filteredVehicles = vehicles.filter(vehicle =>
-    vehicle.license.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    vehicle.driver.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    vehicle.brand.toLowerCase().includes(searchTerm.toLowerCase())
+    vehicle.licensePlate.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (vehicle.driverName && vehicle.driverName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    vehicle.brand.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (vehicle.companyName && vehicle.companyName.toLowerCase().includes(searchTerm.toLowerCase()))
   );
+
+  if (loading) {
+    return (
+      <div className="p-6 space-y-6">
+        <div className="flex justify-center items-center h-64">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          <span className="ml-2">Cargando vehículos...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">
@@ -105,12 +134,22 @@ const FleetManagement = () => {
           <h1 className="text-3xl font-bold text-foreground">Gestión de Flota</h1>
           <p className="text-muted-foreground">Administra vehículos, conductores y sensores</p>
         </div>
-        <Link to="/fleet/new">
-          <Button className="bg-gradient-primary hover:shadow-glow">
-            <PlusIcon className="w-4 h-4 mr-2" />
-            Nuevo Vehículo
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={loadVehicles}
+            disabled={loading}
+          >
+            <RefreshCwIcon className="w-4 h-4 mr-2" />
+            Actualizar
           </Button>
-        </Link>
+          <Link to="/fleet/new">
+            <Button className="bg-gradient-primary hover:shadow-glow text-black">
+              <PlusIcon className="w-4 h-4 mr-2" />
+              Nuevo Vehículo
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -164,33 +203,34 @@ const FleetManagement = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {new Set(vehicles.map(v => v.driver)).size}
+              {new Set(vehicles.map(v => v.driverName).filter(Boolean)).size}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Search and Filters */}
+      {/* Search */}
       <Card className="bg-gradient-card border-border shadow-card">
         <CardContent className="p-6">
-          <div className="flex items-center space-x-4">
-            <div className="relative flex-1">
-              <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-              <Input
-                placeholder="Buscar por patente, conductor o marca..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
+          <div className="relative">
+            <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por patente, conductor, marca o empresa..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
           </div>
         </CardContent>
       </Card>
 
-      {/* Vehicles Grid */}
+      {/* Vehicle Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
         {filteredVehicles.map((vehicle) => {
-          const TypeIcon = typeConfig[vehicle.type].icon;
+          const TypeIcon = typeConfig[vehicle.type as keyof typeof typeConfig]?.icon || TruckIcon;
+          const typeLabel = typeConfig[vehicle.type as keyof typeof typeConfig]?.label || vehicle.type;
+          const statusInfo = statusConfig[vehicle.status as keyof typeof statusConfig] || statusConfig.active;
+          
           return (
             <Card key={vehicle.id} className="bg-gradient-card border-border shadow-card hover:shadow-glow transition-smooth">
               <CardHeader>
@@ -200,12 +240,15 @@ const FleetManagement = () => {
                       <TypeIcon className="w-5 h-5 text-primary" />
                     </div>
                     <div>
-                      <CardTitle className="text-lg text-foreground">{vehicle.license}</CardTitle>
+                      <CardTitle className="text-lg text-foreground">{vehicle.licensePlate}</CardTitle>
                       <p className="text-sm text-muted-foreground">{vehicle.brand} {vehicle.model}</p>
+                      {vehicle.companyName && currentUser?.role === 'super_admin' && (
+                        <p className="text-xs text-blue-600">{vehicle.companyName}</p>
+                      )}
                     </div>
                   </div>
-                  <Badge className={statusConfig[vehicle.status].color}>
-                    {statusConfig[vehicle.status].label}
+                  <Badge className={statusInfo.color}>
+                    {statusInfo.label}
                   </Badge>
                 </div>
               </CardHeader>
@@ -218,25 +261,32 @@ const FleetManagement = () => {
                   </div>
                   <div>
                     <p className="text-muted-foreground">Tipo</p>
-                    <p className="font-medium text-foreground">{typeConfig[vehicle.type].label}</p>
+                    <p className="font-medium text-foreground">{typeLabel}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Conductor</p>
-                    <p className="font-medium text-foreground">{vehicle.driver}</p>
+                    <p className="font-medium text-foreground">{vehicle.driverName || 'Sin asignar'}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Sensores</p>
-                    <p className="font-medium text-foreground">{vehicle.sensors}</p>
+                    <p className="font-medium text-foreground">{vehicle.sensorsCount}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Kilometraje</p>
-                    <p className="font-medium text-foreground">{vehicle.mileage.toLocaleString()} km</p>
+                    <p className="font-medium text-foreground">{vehicle.odometer.toLocaleString()} km</p>
                   </div>
                   <div>
-                    <p className="text-muted-foreground">Próximo service</p>
-                    <p className="font-medium text-foreground">{vehicle.nextMaintenance}</p>
+                    <p className="text-muted-foreground">Creado</p>
+                    <p className="font-medium text-foreground">{vehicle.createdAt.toLocaleDateString()}</p>
                   </div>
                 </div>
+
+                {vehicle.notes && (
+                  <div className="pt-2 border-t border-border">
+                    <p className="text-sm text-muted-foreground">Notas</p>
+                    <p className="text-sm text-foreground">{vehicle.notes}</p>
+                  </div>
+                )}
 
                 <div className="flex space-x-2 pt-4 border-t border-border">
                   <Link to={`/fleet/edit/${vehicle.id}`} className="flex-1">
@@ -245,7 +295,12 @@ const FleetManagement = () => {
                       Editar
                     </Button>
                   </Link>
-                  <Button variant="outline" size="sm" className="text-tire-critical hover:text-tire-critical">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="text-tire-critical hover:text-tire-critical"
+                    onClick={() => handleDeleteVehicle(vehicle.id, vehicle.licensePlate)}
+                  >
                     <TrashIcon className="w-3 h-3" />
                   </Button>
                 </div>
@@ -254,6 +309,26 @@ const FleetManagement = () => {
           );
         })}
       </div>
+
+      {filteredVehicles.length === 0 && !loading && (
+        <div className="text-center py-12">
+          <TruckIcon className="mx-auto h-12 w-12 text-muted-foreground" />
+          <h3 className="mt-2 text-sm font-semibold text-foreground">No hay vehículos</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {searchTerm ? 'No se encontraron vehículos que coincidan con tu búsqueda.' : 'Comienza agregando un vehículo a la flota.'}
+          </p>
+          {!searchTerm && (
+            <div className="mt-6">
+              <Link to="/fleet/new">
+                <Button className="bg-gradient-primary hover:shadow-glow text-black">
+                  <PlusIcon className="w-4 h-4 mr-2" />
+                  Agregar Vehículo
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -59,7 +59,7 @@ const Settings = () => {
           <h1 className="text-3xl font-bold text-foreground">Configuración</h1>
           <p className="text-muted-foreground">Administra umbrales, alertas y configuración del sistema</p>
         </div>
-        <Button onClick={handleSave} className="bg-gradient-primary hover:shadow-glow">
+        <Button onClick={handleSave} className="bg-gradient-primary hover:shadow-glow text-black">
           <SaveIcon className="w-4 h-4 mr-2" />
           Guardar Cambios
         </Button>
